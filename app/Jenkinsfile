@@ -1,0 +1,17 @@
+pipeline {
+    agent any
+
+    stages {
+        stage('Vet & Test') {
+            steps {
+                sh 'go vet main.go'
+                sh 'go test main.go'
+            }
+        }
+        stage('Build') {
+            steps {
+                sh 'go build -o app main.go'
+            }
+        }
+    }
+}
