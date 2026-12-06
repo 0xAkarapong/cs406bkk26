@@ -2,7 +2,7 @@ pipeline {
     agent any
 
     triggers {
-        pollSCM('H/5 * * * *')   // check the repo every ~5 min
+        pollSCM('H/5 * * * *')
     }
 
     tools { go "1.27.3" }
@@ -12,6 +12,14 @@ pipeline {
             steps {
                 dir('app') {
                     sh "go build main.go"
+                }
+            }
+        }
+
+        stage('Deploy') {
+            steps {
+                withCredentials([sshUserPrivateKey(credentialsId: 'target-ssh', keyFileVariable: 'SSH_KEY')]) {
+                    sh "scp -i $SSH_KEY -o StrictHostKeyChecking=no app/main admin@target:/var/lib/jenkins/jobs/main/workspace/app"
                 }
             }
         }
