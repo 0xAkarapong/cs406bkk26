@@ -19,7 +19,7 @@ pipeline {
         stage('Deploy') {
             steps {
                 withCredentials([sshUserPrivateKey(credentialsId: 'target-ssh', keyFileVariable: 'SSH_KEY')]) {
-                    sh "scp -i $SSH_KEY -o StrictHostKeyChecking=no app/main admin@target:/var/lib/jenkins/jobs/main/workspace/app"
+                    sh 'scp -i $SSH_KEY -o StrictHostKeyChecking=no app/main admin@target:/var/lib/jenkins/jobs/main/workspace/app'
                 }
             }
         }
