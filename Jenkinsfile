@@ -34,13 +34,11 @@ pipeline {
 
         stage('Deploy') {
             steps {
-                withCredentials([string(credentialsId: 'kubeconfig', variable: 'K8S_TOKEN')]) {
+                withKubeConfig([credentialsId: 'kubeconfig', serverUrl: 'https://kubernetes:6443']) {
                     sh '''
-                        set +x
-                        KUBECTL="kubectl --server=https://kubernetes:6443 --token=$K8S_TOKEN --insecure-skip-tls-verify"
-                        sed "s|IMAGE_PLACEHOLDER|$IMAGE|g" app/pod.yaml | $KUBECTL replace --force -f -
-                        $KUBECTL wait --for=condition=Ready pod/myapp --timeout=120s
-                        $KUBECTL get pod myapp -o wide
+                        sed "s|IMAGE_PLACEHOLDER|$IMAGE|g" app/pod.yaml | kubectl replace --force -f -
+                        kubectl wait --for=condition=Ready pod/myapp --timeout=120s
+                        kubectl get pod myapp -o wide
                     '''
                 }
             }
