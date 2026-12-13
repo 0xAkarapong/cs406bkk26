@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: myapp
+spec:
+  containers:
+    - name: myapp
+      image: IMAGE_PLACEHOLDER
+      imagePullPolicy: Always
+      ports:
+        - containerPort: 4444
