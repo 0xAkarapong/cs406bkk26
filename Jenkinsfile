@@ -7,48 +7,52 @@ pipeline {
 
     tools { go "1.27.3" }
 
+    environment {
+        EC2_HOST = '16.171.16.119'
+        APP_NAME = 'myapp'
+    }
+
     stages {
         stage('Build') {
             steps {
                 dir('app') {
-                    sh "go build main.go"
-                }
-            }
-        }
-
-        stage('Build Image') {
-            steps {
-                withCredentials([usernamePassword(credentialsId: 'dockerhub', usernameVariable: 'HUB_USER', passwordVariable: 'HUB_TOKEN')]) {
-                    script {
-                        env.IMAGE = "docker.io/${env.HUB_USER}/cs406-app:${env.BUILD_NUMBER}"
-                    }
-                    sh 'docker build -t "$IMAGE" app'
-                }
-            }
-        }
-
-        stage('Push Image') {
-            steps {
-                withCredentials([usernamePassword(credentialsId: 'dockerhub', usernameVariable: 'HUB_USER', passwordVariable: 'HUB_TOKEN')]) {
-                    sh '''
-                        set +x
-                        printf '%s' "$HUB_TOKEN" | docker login --username "$HUB_USER" --password-stdin
-                        trap 'docker logout' EXIT
-                        docker push "$IMAGE"
-                    '''
+                    sh 'CGO_ENABLED=0 GOOS=linux go build -o myapp main.go'
                 }
             }
         }
 
         stage('Deploy') {
             steps {
-                withCredentials([sshUserPrivateKey(credentialsId: 'target-ssh', keyFileVariable: 'SSH_KEY')]) {
+                withCredentials([sshUserPrivateKey(credentialsId: 'ec2-ssh', keyFileVariable: 'SSH_KEY', usernameVariable: 'EC2_USER')]) {
                     sh '''
-                        ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no laborant@docker "
-                            set -e
-                            docker pull '$IMAGE'
-                            docker rm -f cs406-app || true
-                            docker run -d --name cs406-app --restart unless-stopped -p 4444:4444 '$IMAGE'
+                        set -eu
+                        scp -i "$SSH_KEY" -o StrictHostKeyChecking=no app/myapp "${EC2_USER}@${EC2_HOST}:/tmp/${APP_NAME}"
+
+                        ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "${EC2_USER}@${EC2_HOST}" "
+                            set -eu
+                            sudo install -m 0755 /tmp/${APP_NAME} /usr/local/bin/${APP_NAME}
+                            rm -f /tmp/${APP_NAME}
+
+                            sudo tee /etc/systemd/system/${APP_NAME}.service > /dev/null <<'EOF'
+[Unit]
+Description=${APP_NAME} HTTP server
+After=network.target
+
+[Service]
+ExecStart=/usr/local/bin/${APP_NAME}
+Restart=always
+RestartSec=3
+User=nobody
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+                            sudo systemctl daemon-reload
+                            sudo systemctl enable ${APP_NAME}
+                            sudo systemctl restart ${APP_NAME}
+                            sleep 1
+                            curl -fsS http://localhost:4444/
                         "
                     '''
                 }
